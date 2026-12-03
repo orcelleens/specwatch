@@ -16,12 +16,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          text=$(sed 's/<[^>]*>/ /g' /tmp/signin | tr -s '[:space:]' ' ' | cut -c1-700)
+          text=$(grep -oiE '.{0,100}(error|clerk|publishable|missing|invalid|failed|secret|key).{0,250}' /tmp/signin | tr -s '[:space:]' ' ' | cut -c1-700)
           code=$(cat /tmp/code)
           for i in 0 1 2 3 4; do
             chunk=$(printf '%s' "$text" | cut -c$((i*140+1))-$(((i+1)*140)))
             [ -z "$chunk" ] && chunk="(empty)"
-            payload=$(jq -nc --arg state success --arg context "debug-$code-$i" --arg description "$chunk" '{state:$state,context:$context,description:$description}')
+            payload=$(jq -nc --arg state success --arg context "debug-$code-grep-$i" --arg description "$chunk" '{state:$state,context:$context,description:$description}')
             curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/${{ github.repository }}/statuses/${{ github.sha }}" -d "$payload" > /dev/null
           done
