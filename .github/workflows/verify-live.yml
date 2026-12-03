@@ -1,6 +1,8 @@
 name: verify-live
 on:
   workflow_dispatch:
+  push:
+    branches: [arena/8868f60f-specwatch]
 jobs:
   verify:
     runs-on: ubuntu-latest
