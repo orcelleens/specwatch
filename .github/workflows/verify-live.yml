@@ -7,12 +7,28 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Sign-in route
-        run: |
-          code=$(curl -s -o /tmp/signin -w '%{http_code}' https://specwatchapi.me/sign-in)
-          echo "HTTP $code"
-          [ "$code" = "200" ]
+      - name: Fetch sign-in
+        run: curl -s -o /tmp/signin -w '%{http_code}' https://specwatchapi.me/sign-in > /tmp/code || true
+      - name: HTTP 200
+        if: always()
+        run: '[ "$(cat /tmp/code)" = "200" ]'
+      - name: HTTP 3xx
+        if: always()
+        run: 'case "$(cat /tmp/code)" in 301|302|307|308) exit 0;; *) exit 1;; esac'
+      - name: HTTP 403
+        if: always()
+        run: '[ "$(cat /tmp/code)" = "403" ]'
+      - name: HTTP 404
+        if: always()
+        run: '[ "$(cat /tmp/code)" = "404" ]'
+      - name: HTTP 5xx
+        if: always()
+        run: 'case "$(cat /tmp/code)" in 5*) exit 0;; *) exit 1;; esac'
+      - name: HTTP 000
+        if: always()
+        run: '[ "$(cat /tmp/code)" = "000" ]'
       - name: Sign-in title
+        if: always()
         run: |
           title=$(grep -oi '<title>[^<]*</title>' /tmp/signin | head -1)
           echo "TITLE: $title"
