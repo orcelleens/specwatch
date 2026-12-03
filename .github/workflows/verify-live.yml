@@ -13,7 +13,15 @@ jobs:
           for p in /sign-in /sign-in/factor-one /sign-up /dashboard; do
             code=$(curl -s -o /tmp/body -w '%{http_code}' "https://specwatchapi.me$p")
             echo "$p -> $code"
+            case "$p" in
+              /sign-in|/sign-in/factor-one|/sign-up)
+                [ "$code" = "200" ] || { echo "unexpected $code for $p"; exit 1; } ;;
+              /dashboard)
+                [ "$code" = "307" ] || { echo "unexpected $code for $p"; exit 1; } ;;
+            esac
             if [ "$p" = "/sign-in" ]; then
-              grep -o '<title>[^<]*</title>' /tmp/body | head -1
+              title=$(grep -oi '<title>[^<]*</title>' /tmp/body | head -1)
+              echo "TITLE: $title"
+              echo "$title" | grep -qi 'SpecWatch.*know before it breaks' || { echo "title mismatch"; exit 1; }
             fi
           done
