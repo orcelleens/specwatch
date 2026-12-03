@@ -68,6 +68,11 @@ the failures were in the runtime Clerk flow, not anything the suite covered.
   16 file convention) and replaced the deprecated `createRouteMatcher` with
   explicit path matching. The proxy still protects `/dashboard` + `/settings`;
   the layouts are the resource-level guard.
+- **Production cron reality.** The first prod deploy of this branch failed:
+  the Vercel account is **Hobby**, which rejects `*/10 * * * *`. The live
+  deployment was already running the tick daily, so `vercel.json` now uses
+  `0 0 * * *` (same as live) to ship the auth fix. Restore `*/10` only after
+  upgrading the Vercel plan to Pro.
 - Added `src/lib/clerk-auth.test.ts` (exact admin matching, whitespace, empty
   env) and extended `vitest.setup.ts` mocks (`SignOutButton`, `useClerk`,
   `redirect`).
@@ -288,5 +293,8 @@ public vendor page filter will error against the old schema.
   `createRouteMatcher` is deprecated, so the proxy uses explicit path matching.
   Keep resource-level guards in layouts/server actions (the proxy is not the
   only line of defense).
+- The Vercel account is **Hobby**: cron expressions that run more than once a
+  day fail the deployment. `vercel.json` must stay daily (`0 0 * * *` tick)
+  until the plan is Pro — `*/10` will ERROR the prod deploy.
 - Arena sandbox network is allowlisted (npm/PyPI/GitHub only): live-vendor
   fetches and Google Fonts fail there by design, not by bug.
