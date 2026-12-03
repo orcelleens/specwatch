@@ -7,21 +7,28 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Check live auth routes and title
+      - name: Sign-in route
         run: |
-          set -e
-          for p in /sign-in /sign-in/factor-one /sign-up /dashboard; do
-            code=$(curl -s -o /tmp/body -w '%{http_code}' "https://specwatchapi.me$p")
-            echo "$p -> $code"
-            case "$p" in
-              /sign-in|/sign-in/factor-one|/sign-up)
-                [ "$code" = "200" ] || { echo "unexpected $code for $p"; exit 1; } ;;
-              /dashboard)
-                [ "$code" = "307" ] || { echo "unexpected $code for $p"; exit 1; } ;;
-            esac
-            if [ "$p" = "/sign-in" ]; then
-              title=$(grep -oi '<title>[^<]*</title>' /tmp/body | head -1)
-              echo "TITLE: $title"
-              echo "$title" | grep -qi 'SpecWatch.*know before it breaks' || { echo "title mismatch"; exit 1; }
-            fi
-          done
+          code=$(curl -s -o /tmp/signin -w '%{http_code}' https://specwatchapi.me/sign-in)
+          echo "HTTP $code"
+          [ "$code" = "200" ]
+      - name: Sign-in title
+        run: |
+          title=$(grep -oi '<title>[^<]*</title>' /tmp/signin | head -1)
+          echo "TITLE: $title"
+          echo "$title" | grep -qi 'SpecWatch.*know before it breaks'
+      - name: Sign-in subpath resolves
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://specwatchapi.me/sign-in/factor-one)
+          echo "HTTP $code"
+          [ "$code" = "200" ]
+      - name: Sign-up route
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://specwatchapi.me/sign-up)
+          echo "HTTP $code"
+          [ "$code" = "200" ]
+      - name: Dashboard redirects to sign-in
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://specwatchapi.me/dashboard)
+          echo "HTTP $code"
+          [ "$code" = "307" ]
