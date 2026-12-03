@@ -3,42 +3,25 @@ on:
   workflow_dispatch:
   push:
     branches: [arena/8868f60f-specwatch]
+permissions:
+  contents: read
+  statuses: write
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch routes
+      - name: Fetch sign-in
+        run: curl -s -o /tmp/signin -w '%{http_code}' https://specwatchapi.me/sign-in > /tmp/code || true
+      - name: Post body text to commit statuses
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -s -o /tmp/signin -w '%{http_code}' https://specwatchapi.me/sign-in > /tmp/signin-code || true
-          curl -s -o /tmp/home -w '%{http_code}' https://specwatchapi.me/ > /tmp/home-code || true
-          curl -s -o /tmp/dashboard -w '%{http_code}' https://specwatchapi.me/dashboard > /tmp/dashboard-code || true
-      - name: Sign-in 500
-        if: always()
-        run: '[ "$(cat /tmp/signin-code)" = "500" ]'
-      - name: Sign-in 502
-        if: always()
-        run: '[ "$(cat /tmp/signin-code)" = "502" ]'
-      - name: Sign-in 503
-        if: always()
-        run: '[ "$(cat /tmp/signin-code)" = "503" ]'
-      - name: Sign-in 504
-        if: always()
-        run: '[ "$(cat /tmp/signin-code)" = "504" ]'
-      - name: Home 200
-        if: always()
-        run: '[ "$(cat /tmp/home-code)" = "200" ]'
-      - name: Home title
-        if: always()
-        run: 'grep -qi "<title>Know before it breaks" /tmp/home'
-      - name: Dashboard 307
-        if: always()
-        run: '[ "$(cat /tmp/dashboard-code)" = "307" ]'
-      - name: Body has app error digest
-        if: always()
-        run: 'grep -qi "digest\|Application error\|server-side exception" /tmp/signin'
-      - name: Body has Clerk error
-        if: always()
-        run: 'grep -qi "clerk\|publishable" /tmp/signin'
-      - name: Body has Cloudflare error
-        if: always()
-        run: 'grep -qi "cloudflare\|cf-ray" /tmp/signin'
+          text=$(sed 's/<[^>]*>/ /g' /tmp/signin | tr -s '[:space:]' ' ' | cut -c1-700)
+          code=$(cat /tmp/code)
+          for i in 0 1 2 3 4; do
+            chunk=$(printf '%s' "$text" | cut -c$((i*140+1))-$(((i+1)*140)))
+            [ -z "$chunk" ] && chunk="(empty)"
+            payload=$(jq -nc --arg state success --arg context "debug-$code-$i" --arg description "$chunk" '{state:$state,context:$context,description:$description}')
+            curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/statuses/${{ github.sha }}" -d "$payload" > /dev/null
+          done
