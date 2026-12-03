@@ -1,0 +1,17 @@
+name: verify-live
+on:
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check live auth routes and title
+        run: |
+          set -e
+          for p in /sign-in /sign-in/factor-one /sign-up /dashboard; do
+            code=$(curl -s -o /tmp/body -w '%{http_code}' "https://specwatchapi.me$p")
+            echo "$p -> $code"
+            if [ "$p" = "/sign-in" ]; then
+              grep -o '<title>[^<]*</title>' /tmp/body | head -1
+            fi
+          done
