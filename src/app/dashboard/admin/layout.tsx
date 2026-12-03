@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { getUser } from "@/lib/clerk-auth";
-import { signOutAction } from "@/app/dashboard/actions";
+import { redirect } from "next/navigation";
+import { getUser, isAdmin } from "@/lib/clerk-auth";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { LayoutDashboard, Boxes, Settings, Activity, LogOut } from "lucide-react";
 
 const ADMIN_NAV = [
@@ -12,6 +13,8 @@ const ADMIN_NAV = [
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
+  if (!user) redirect("/sign-in");
+  if (!(await isAdmin(user.id))) redirect("/dashboard");
 
   return (
     <div className="flex min-h-screen">
@@ -36,17 +39,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           ))}
         </nav>
         <div className="mt-auto p-4">
-          {user ? (
-            <form action={signOutAction}>
-              <button
-                type="submit"
-                className="w-full flex items-center gap-3 rounded-md px-4 py-3 text-base font-medium text-zinc-400 transition-all duration-200 hover:bg-zinc-900 hover:text-zinc-100"
-              >
-                <LogOut size={20} />
-                <span>Sign out</span>
-              </button>
-            </form>
-          ) : null}
+          <SignOutButton className="w-full flex items-center gap-3 rounded-md px-4 py-3 text-base font-medium text-zinc-400 transition-all duration-200 hover:bg-zinc-900 hover:text-zinc-100">
+            <LogOut size={20} />
+            <span>Sign out</span>
+          </SignOutButton>
           <div className="mt-4 text-xs text-zinc-500">
             Admin Panel
           </div>

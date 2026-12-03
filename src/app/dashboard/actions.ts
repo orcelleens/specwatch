@@ -1,18 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { signOut } from "@/lib/clerk-auth";
+import { getUserId, requireAdmin } from "@/lib/clerk-auth";
 
 export async function refreshAction() {
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   revalidatePath("/dashboard");
 }
 
-export async function signOutAction() {
-  await signOut();
-  revalidatePath("/", "layout");
-}
-
 export async function approveAction(formData: FormData) {
+  await requireAdmin();
   const requestId = formData.get("requestId") as string;
   const { serviceClient } = await import("@/modules/db/client");
   const db = serviceClient();
@@ -59,6 +57,7 @@ export async function approveAction(formData: FormData) {
 }
 
 export async function rejectAction(formData: FormData) {
+  await requireAdmin();
   const requestId = formData.get("requestId") as string;
   const { serviceClient } = await import("@/modules/db/client");
   const db = serviceClient();

@@ -1,9 +1,12 @@
 import Link from "next/link";
-import { getUser, signOut } from "@/lib/clerk-auth";
+import { redirect } from "next/navigation";
+import { getUser, isAdmin } from "@/lib/clerk-auth";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { LayoutDashboard, Boxes, Settings, LogOut } from "lucide-react";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
+  if (!user) redirect("/sign-in");
 
   // Define base navigation items
   const baseNav = [
@@ -17,11 +20,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { href: "/dashboard/admin", label: "Vendor Requests", icon: LayoutDashboard },
   ];
 
-  // Check if user is admin (simplified approach - in production, use proper role checking)
-  const isAdmin = user && process.env.ADMIN_USER_IDS?.includes(user.id);
+  // Exact-match admin check (a raw substring match would treat
+  // "user_abc" as an admin when ADMIN_USER_IDS contains "user_abcdef").
+  const adminCheck = await isAdmin(user.id);
 
   // Combine nav items
-  const navItems = isAdmin ? [...baseNav, ...adminNav] : baseNav;
+  const navItems = adminCheck ? [...baseNav, ...adminNav] : baseNav;
 
   return (
     <div className="flex min-h-screen">
@@ -44,17 +48,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
           ))}
         </nav>
         <div className="mt-auto p-3">
-          {user ? (
-            <form action={async () => { await signOut(); }}>
-              <button
-                type="submit"
-                className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-100"
-              >
-                <LogOut size={16} />
-                Sign out
-              </button>
-            </form>
-          ) : null}
+          <SignOutButton className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-100">
+            <LogOut size={16} />
+            Sign out
+          </SignOutButton>
         </div>
       </aside>
       <main className="flex-1 overflow-x-hidden">

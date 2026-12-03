@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getUser, isAdmin } from "@/lib/clerk-auth";
 import { Check, User, Calendar } from "lucide-react";
 import { serviceClient } from "@/modules/db/client";
@@ -25,14 +26,12 @@ export async function generateMetadata() {
 
 export default async function AdminVendorRequestsPage() {
   const user = await getUser();
-  if (!user) return null;
+  if (!user) redirect("/sign-in");
 
-  // Check if user is admin using Clerk
+  // Defense in depth: the admin layout already guards this, but never render
+  // admin data for a non-admin even if the layout is bypassed.
   const adminCheck = await isAdmin(user.id);
-  if (!adminCheck) {
-    // Not an admin, redirect to regular dashboard
-    return null; // In a real app, you'd redirect to /dashboard
-  }
+  if (!adminCheck) redirect("/dashboard");
 
   const db = serviceClient();
   const { data: vendorRequests, error: requestsError } = await db
