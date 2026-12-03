@@ -4,6 +4,7 @@ import React from "react";
 
 // Mock Next.js modules
 vi.mock("next/navigation", () => ({
+  redirect: vi.fn(),
   useRouter: () => ({
     push: vi.fn(),
     refresh: vi.fn(),
@@ -23,6 +24,8 @@ vi.mock("@clerk/nextjs", () => ({
   SignIn: vi.fn(({ children, ...props }) => React.createElement("div", { "data-testid": "clerk-sign-in", ...props }, children)),
   SignUp: vi.fn(({ children, ...props }) => React.createElement("div", { "data-testid": "clerk-sign-up", ...props }, children)),
   ClerkProvider: vi.fn(({ children }) => React.createElement("div", { "data-testid": "clerk-provider" }, children)),
+  SignOutButton: vi.fn(({ children }) => React.createElement("div", { "data-testid": "clerk-sign-out" }, children)),
+  useClerk: vi.fn(() => ({ signOut: vi.fn() })),
   useUser: vi.fn(() => ({ isLoaded: true, isSignedIn: false, user: null })),
   useAuth: vi.fn(() => ({ isLoaded: true, isSignedIn: false, userId: null, getToken: vi.fn() })),
 }));

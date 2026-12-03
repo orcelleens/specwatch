@@ -36,7 +36,60 @@ Aesthetics → Social). Phase status is in §5.
 
 ---
 
-## 2. What was done in the last session (2026-10-13, "universal + polish")
+## 2. What was done in the last session (2026-12-03, "auth fixes")
+
+Auth was reported broken. `typecheck`/`lint`/`test`/`build` were all green, so
+the failures were in the runtime Clerk flow, not anything the suite covered.
+
+### Auth fixes
+- **Catch-all auth routes (the big one).** `SignIn`/`SignUp` use
+  `routing="path"`, which navigates to sub-paths
+  (`/sign-up/verify-email-address`, `/sign-in/factor-one`,
+  `/sign-in/sso-callback`, …). The flat `page.tsx` files 404'd every multi-step
+  flow — email verification, GitHub SSO, MFA — and tripped Clerk's
+  `useEnforceCatchAllRoute` dev error. Moved to
+  `src/app/(auth)/sign-in/[[...sign-in]]/page.tsx` and
+  `src/app/(auth)/sign-up/[[...sign-up]]/page.tsx`.
+- **Sign-out now actually signs out.** The old server action revoked the
+  session but never redirected and left Clerk's browser state / short-lived
+  session token in place, so the dashboard stayed rendered or went blank. Both
+  layouts now use a client `SignOutButton`
+  (`src/components/auth/sign-out-button.tsx`, `redirectUrl="/"`); the
+  server-side `signOut` helper and `signOutAction` were removed.
+- **Admin authorization enforced server-side.** `AdminLayout` had no admin
+  check and `approveAction`/`rejectAction` mutated the DB through the
+  service-role client with no auth at all. Added `requireAdmin()` in
+  `src/lib/clerk-auth.ts` and applied it to both admin mutations; admin
+  layout/page now redirect non-admins to `/dashboard`; the dashboard nav uses
+  the exact-match `isAdmin` helper (previously a substring match on the raw
+  `ADMIN_USER_IDS` string). `isAdmin` now trims whitespace and ignores empty
+  entries.
+- **Next 16 / Clerk deprecations.** `src/middleware.ts` → `src/proxy.ts` (Next
+  16 file convention) and replaced the deprecated `createRouteMatcher` with
+  explicit path matching. The proxy still protects `/dashboard` + `/settings`;
+  the layouts are the resource-level guard.
+- Added `src/lib/clerk-auth.test.ts` (exact admin matching, whitespace, empty
+  env) and extended `vitest.setup.ts` mocks (`SignOutButton`, `useClerk`,
+  `redirect`).
+
+### Verification (this session)
+```
+npm run typecheck  # clean (rm -rf .next first: stale route types)
+npm run lint       # 0 errors, 0 warnings
+npm test           # 61 passed (6 files)
+npm run build      # succeeds; /sign-in/[[...sign-in]] + /sign-up/[[...sign-up]]
+                   # routes present; no middleware deprecation warning
+npx tsx scripts/engine-smoke.ts
+  # legs 1-3 PASS. Legs 4-5 fail only because the Arena sandbox network
+  # allowlist blocks live vendor fetches (same as previous session).
+```
+Dev-server smoke (dummy Clerk env): `/`, `/sign-in`, `/sign-in/factor-one`,
+`/sign-in/sso-callback`, `/sign-up`, `/sign-up/verify-email-address` all 200;
+`/dashboard` → 307 `/sign-in`.
+
+---
+
+## 2b. Previous session (2026-10-13, "universal + polish")
 
 The headline upgrade: **SpecWatch is no longer OpenAPI-only.** It can now watch
 any API that publishes anything readable — "from Supabase to very niche".
@@ -228,5 +281,12 @@ public vendor page filter will error against the old schema.
   misnomer, it's the lease) — see 0002.
 - Clerk owns auth; Supabase is DB/storage only, service-role server-side, RLS
   deny-by-default. Never expose the service key to the client.
+- Auth routes must stay **catch-all** (`sign-in/[[...sign-in]]`,
+  `sign-up/[[...sign-up]]`) — Clerk path routing 404s multi-step flows
+  (verification, SSO callback, MFA) on a flat `page.tsx`.
+- Next 16 renamed the `middleware.ts` convention to `src/proxy.ts`; Clerk's
+  `createRouteMatcher` is deprecated, so the proxy uses explicit path matching.
+  Keep resource-level guards in layouts/server actions (the proxy is not the
+  only line of defense).
 - Arena sandbox network is allowlisted (npm/PyPI/GitHub only): live-vendor
   fetches and Google Fonts fail there by design, not by bug.

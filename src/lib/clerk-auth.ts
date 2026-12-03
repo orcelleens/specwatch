@@ -1,4 +1,4 @@
-import { auth, currentUser, clerkClient } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 
 export async function getUserId(): Promise<string | null> {
   const { userId } = await auth();
@@ -21,14 +21,21 @@ export async function getUser() {
 }
 
 export async function isAdmin(userId: string): Promise<boolean> {
-  const adminIds = process.env.ADMIN_USER_IDS?.split(",") ?? [];
+  const adminIds = (process.env.ADMIN_USER_IDS ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
   return adminIds.includes(userId);
 }
 
-export async function signOut() {
-  const { sessionId } = await auth();
-  if (sessionId) {
-    const client = await clerkClient();
-    await client.sessions.revokeSession(sessionId);
-  }
+/**
+ * Server-action guard: throws unless the caller is a signed-in admin.
+ * Use this in every admin mutation (the service-role DB client bypasses RLS,
+ * so these actions must authorize explicitly).
+ */
+export async function requireAdmin(): Promise<string> {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+  if (!(await isAdmin(userId))) throw new Error("Forbidden");
+  return userId;
 }
